@@ -1,0 +1,2343 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎪 歡樂扭蛋抽獎機（雙池・分輪加碼・獎金統計版）</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans TC & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at top left, #fff1f2 0%, #ffe4e6 42%, #fef3c7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glass Dome Specular Highlights */
+        .dome-gloss {
+            background:
+                radial-gradient(ellipse at 28% 22%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.25) 26%, transparent 52%),
+                radial-gradient(circle at 75% 80%, rgba(255, 255, 255, 0.35) 0%, transparent 45%),
+                inset 0 -14px 24px rgba(244, 63, 94, 0.14),
+                inset 0 8px 18px rgba(255, 255, 255, 0.75);
+        }
+
+        /* Arcade 3D Press Button */
+        .btn-arcade {
+            box-shadow: 0 6px 0 #be123c, 0 12px 24px rgba(225, 29, 72, 0.35);
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+        }
+        .btn-arcade:hover:not(:disabled) {
+            filter: brightness(1.05);
+            transform: translateY(-1px);
+            box-shadow: 0 7px 0 #be123c, 0 14px 26px rgba(225, 29, 72, 0.4);
+        }
+        .btn-arcade:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #be123c, 0 6px 12px rgba(225, 29, 72, 0.3);
+        }
+        .btn-arcade:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            box-shadow: 0 4px 0 #9f1239;
+        }
+
+        /* Keyframes: Rotary Knob 360 Spin */
+        @keyframes knobSpin {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(110deg) scale(0.95); }
+            60% { transform: rotate(270deg) scale(0.97); }
+            85% { transform: rotate(375deg) scale(1.03); }
+            100% { transform: rotate(360deg) scale(1); }
+        }
+        .animate-knob-spin {
+            animation: knobSpin 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Keyframes: Machine Shake */
+        @keyframes machineShake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            15% { transform: translate(-4px, -2px) rotate(-1.2deg); }
+            30% { transform: translate(4px, 1px) rotate(1.2deg); }
+            45% { transform: translate(-3px, 2px) rotate(-0.9deg); }
+            60% { transform: translate(3px, -2px) rotate(0.9deg); }
+            75% { transform: translate(-2px, 1px) rotate(-0.5deg); }
+            90% { transform: translate(2px, -1px) rotate(0.5deg); }
+        }
+        .animate-machine-shake {
+            animation: machineShake 0.65s ease-in-out infinite;
+        }
+
+        /* Keyframes: Capsule Drop & Bounce */
+        @keyframes capsuleDrop {
+            0% {
+                transform: translate(-50%, -44px) scale(0.75) rotate(-35deg);
+                opacity: 0;
+            }
+            45% {
+                transform: translate(-50%, 3px) scale(1.06, 0.92) rotate(12deg);
+                opacity: 1;
+            }
+            68% {
+                transform: translate(-50%, -10px) scale(0.96, 1.04) rotate(-6deg);
+            }
+            84% {
+                transform: translate(-50%, 1px) scale(1.02, 0.98) rotate(3deg);
+            }
+            100% {
+                transform: translate(-50%, 0) scale(1) rotate(0deg);
+                opacity: 1;
+            }
+        }
+        .animate-capsule-drop {
+            animation: capsuleDrop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Keyframes: Modal Pop In */
+        @keyframes modalPop {
+            0% { transform: scale(0.84) translateY(16px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .animate-modal-pop {
+            animation: modalPop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 228, 230, 0.45);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(244, 63, 94, 0.35);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(244, 63, 94, 0.6);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-rose-200 selection:text-rose-900">
+
+    <!-- Fullscreen Confetti Overlay Canvas -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
+
+    <!-- TOP HEADER BAR -->
+    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-rose-100 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Title -->
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-400 flex items-center justify-center text-2xl shadow-md text-white">
+                    🎪
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 flex items-center gap-2">
+                        <span>歡樂扭蛋抽獎機</span>
+                        <span class="hidden sm:inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                            雙月份獨立池
+                        </span>
+                    </h1>
+                    <p class="text-xs text-slate-500 font-medium">
+                        10月/11月獨立池・第1輪保底／第2輪加碼・防重複自動切換・每人總獎金統計
+                    </p>
+                </div>
+            </div>
+
+            <!-- Header Controls -->
+            <div class="flex items-center gap-2 sm:gap-2.5">
+                <button type="button" id="btn-sound-toggle" onclick="toggleSound()"
+                    class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 transition flex items-center gap-1.5 cursor-pointer active:scale-95">
+                    <span id="sound-icon">🔊</span>
+                    <span id="sound-label">音效開啟</span>
+                </button>
+
+                <button type="button" onclick="confirmResetCurrentMonth()"
+                    class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition flex items-center gap-1.5 cursor-pointer active:scale-95">
+                    <span>🔄</span>
+                    <span>重設本月預設</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN 3-COLUMN LAYOUT -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT COLUMN: Draw Pool & Participant Management (4 cols) -->
+        <section class="lg:col-span-4 bg-white/95 backdrop-blur rounded-3xl shadow-lg border border-rose-100/80 p-5 flex flex-col gap-4">
+            <!-- Month Switch Tabs -->
+            <div class="bg-rose-50/80 p-2 rounded-2xl border border-rose-100 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="tab-oct" onclick="switchMonth('oct')"
+                        class="px-3 py-2 rounded-xl text-xs sm:text-sm font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-rose-500 text-white shadow-sm">
+                        <span>🍂 10月抽獎池</span>
+                        <span id="tab-oct-badge" class="px-2 py-0.5 rounded-full text-[11px] bg-white/25 text-white">152 粒</span>
+                    </button>
+                    <button type="button" id="tab-nov" onclick="switchMonth('nov')"
+                        class="px-3 py-2 rounded-xl text-xs sm:text-sm font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-white text-slate-600 hover:bg-rose-100/60 border border-rose-200/70">
+                        <span>🍁 11月抽獎池</span>
+                        <span id="tab-nov-badge" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-500">121 粒</span>
+                    </button>
+                </div>
+                <div id="active-month-banner" class="text-xs font-bold text-rose-700 flex items-center justify-between px-1">
+                    <span>📌 目前啟用：10月抽獎池</span>
+                    <span class="text-[11px] text-rose-500">獨立紀錄與名單</span>
+                </div>
+            </div>
+
+            <!-- Summary Stats -->
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-100">
+                    <div class="text-[11px] font-bold text-slate-400">參加人數</div>
+                    <div id="stat-people-count" class="text-base sm:text-lg font-black text-slate-800 mt-0.5">5 人</div>
+                </div>
+                <div class="bg-rose-50/70 rounded-2xl p-2.5 border border-rose-100">
+                    <div class="text-[11px] font-bold text-rose-400">總發行券數</div>
+                    <div id="stat-total-tickets" class="text-base sm:text-lg font-black text-rose-600 mt-0.5">152 張</div>
+                </div>
+                <div class="bg-amber-50/80 rounded-2xl p-2.5 border border-amber-100">
+                    <div class="text-[11px] font-bold text-amber-600">機內剩餘</div>
+                    <div id="stat-remaining-tickets" class="text-base sm:text-lg font-black text-amber-700 mt-0.5">152 粒</div>
+                </div>
+            </div>
+
+            <!-- Add Participant Form -->
+            <form id="add-form" class="bg-slate-50/90 p-3 rounded-2xl border border-slate-200/70 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black text-slate-700">➕ 新增參加者與券數</span>
+                    <button type="button" onclick="openBulkModal()"
+                        class="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-100/70 hover:bg-rose-100 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                        📋 批次匯入
+                    </button>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="input-name" placeholder="參加者名稱（如：Ken）" maxlength="30"
+                        class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    <div class="w-20 relative">
+                        <input type="number" id="input-count" value="1" min="1" max="999" title="抽獎券張數"
+                            class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-sm font-black text-center text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <span class="block text-[10px] text-center text-slate-400 font-bold mt-0.5">張數</span>
+                    </div>
+                    <button type="submit"
+                        class="px-3.5 py-2 h-[38px] rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-black shadow-sm transition cursor-pointer active:scale-95 shrink-0">
+                        加入
+                    </button>
+                </div>
+            </form>
+
+            <!-- Participant List Header -->
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-black text-slate-600">🎟️ 抽獎池名單明細</span>
+                <span class="text-[11px] font-medium text-slate-400">可微調張數或移除</span>
+            </div>
+
+            <!-- Scrollable Participant List -->
+            <div id="participant-list" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                <!-- Dynamically rendered -->
+            </div>
+        </section>
+
+        <!-- CENTER COLUMN: Interactive Gashapon Machine (4 cols) -->
+        <section class="lg:col-span-4 flex flex-col items-center">
+            <!-- Round Stage Switcher (Round 1 Guarantee / Round 2 Bonus) -->
+            <div class="w-full bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-amber-200/80 p-3 mb-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-black text-slate-700 flex items-center gap-1.5">
+                        <span>🏁</span>
+                        <span>抽獎輪次模式</span>
+                    </span>
+                    <span id="stage-progress-badge" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                        第1輪保底：0 / 5 人
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="btn-stage-r1" onclick="setStage('round1')"
+                        class="px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-emerald-500 text-white shadow-sm">
+                        <span>🛡️ 第 1 輪保底</span>
+                    </button>
+                    <button type="button" id="btn-stage-r2" onclick="setStage('round2')"
+                        class="px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-slate-100 text-slate-600 hover:bg-amber-100/70">
+                        <span>🔥 第 2 輪加碼</span>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                    <label class="flex items-center gap-1.5 text-slate-600 font-bold cursor-pointer">
+                        <input type="checkbox" id="auto-switch-stage" checked onchange="updateStageSettings()"
+                            class="w-3.5 h-3.5 rounded text-rose-500 border-slate-300 cursor-pointer">
+                        <span>達保底名額自動轉第2輪</span>
+                    </label>
+                    <div class="flex items-center gap-1 text-slate-500 font-bold">
+                        <span>保底名額：</span>
+                        <input type="number" id="input-r1-quota" min="1" max="500" value="5" onchange="updateStageSettings()"
+                            class="w-12 px-1.5 py-0.5 rounded-lg bg-slate-50 border border-slate-200 text-center text-xs font-black text-slate-800 focus:outline-none focus:ring-1 focus:ring-rose-400">
+                        <span>人</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Prize Name & Amount Input -->
+            <div class="w-full bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-rose-100 p-3 mb-4 grid grid-cols-12 gap-2.5 items-center">
+                <div class="col-span-7 flex items-center gap-2">
+                    <span class="text-lg">🎁</span>
+                    <div class="flex-1 min-w-0">
+                        <label for="input-prize" class="block text-[11px] font-bold text-slate-400">獎項名稱（選填）</label>
+                        <input type="text" id="input-prize" placeholder="例：保底獎 $500 / 加碼紅包"
+                            class="w-full text-sm font-bold text-slate-800 bg-transparent focus:outline-none placeholder:text-slate-300">
+                    </div>
+                </div>
+                <div class="col-span-5 border-l border-slate-100 pl-2.5">
+                    <label for="input-prize-amount" class="block text-[11px] font-bold text-amber-600">本輪獎金金額</label>
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs font-black text-amber-600">$</span>
+                        <input type="number" id="input-prize-amount" min="0" max="99999999" step="any" placeholder="自動辨識"
+                            class="w-full text-sm font-black text-amber-700 bg-transparent focus:outline-none placeholder:text-slate-300">
+                    </div>
+                </div>
+            </div>
+
+            <!-- GASHAPON MACHINE VISUAL -->
+            <div id="gashapon-machine" class="relative w-full max-w-[330px] mx-auto select-none flex flex-col items-center">
+
+                <!-- Top Cap -->
+                <div class="w-40 h-7 bg-gradient-to-r from-rose-600 via-rose-500 to-rose-600 rounded-t-full shadow-md border-b-2 border-rose-700 flex items-center justify-center relative z-10">
+                    <div class="w-16 h-2 bg-rose-300/50 rounded-full"></div>
+                </div>
+
+                <!-- Clear Glass Dome Container (Containing Opaque Solid Capsules) -->
+                <div id="dome-wrapper" class="relative w-[264px] h-[264px] sm:w-[280px] sm:h-[280px] -mt-1 rounded-full bg-gradient-to-b from-sky-50/75 via-white/45 to-rose-50/65 border-4 border-white shadow-xl overflow-hidden flex items-center justify-center">
+                    <!-- Physics Canvas for Opaque Two-Tone Solid Capsules -->
+                    <canvas id="dome-canvas" width="264" height="264" class="w-full h-full block"></canvas>
+                    <!-- Outer Glass Dome Specular Highlights -->
+                    <div class="absolute inset-0 rounded-full dome-gloss pointer-events-none"></div>
+                    <!-- Empty State Hint inside Dome -->
+                    <div id="dome-empty-hint" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none">
+                        <span class="text-3xl mb-1 opacity-75">🫙</span>
+                        <p class="text-xs font-bold text-slate-500 bg-white/85 px-3 py-1.5 rounded-full shadow-sm">扭蛋機空空如也<br>請先在左側加入名單</p>
+                    </div>
+                </div>
+
+                <!-- Middle Collar Ring -->
+                <div class="w-[244px] sm:w-[260px] h-5 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 rounded-full -mt-2.5 z-10 shadow-md border-2 border-amber-600/30"></div>
+
+                <!-- Machine Lower Body -->
+                <div class="w-[264px] sm:w-[280px] bg-gradient-to-b from-rose-500 via-rose-600 to-rose-700 rounded-b-[40px] rounded-t-2xl -mt-1 pt-5 pb-6 px-5 shadow-2xl border-x-4 border-b-4 border-rose-800/30 flex flex-col items-center relative">
+
+                    <!-- Brand Plate -->
+                    <div id="machine-brand-plate" class="bg-amber-300 text-rose-900 font-black text-xs tracking-widest px-4 py-1 rounded-full shadow-inner border border-amber-400 mb-4">
+                        ★ 10月 JACKPOT ★
+                    </div>
+
+                    <!-- Knob & Chute Row -->
+                    <div class="w-full flex items-center justify-between gap-3 px-1">
+                        <!-- Interactive Rotary Knob -->
+                        <div class="flex flex-col items-center">
+                            <button type="button" id="gashapon-knob" onclick="triggerDraw()" title="點擊扭動旋鈕！"
+                                class="w-20 h-20 rounded-full bg-gradient-to-br from-white via-slate-100 to-slate-300 shadow-[0_6px_0_#94a3b8,0_10px_18px_rgba(0,0,0,0.3)] border-4 border-slate-200 flex items-center justify-center relative cursor-pointer active:scale-95 transition-transform focus:outline-none">
+                                <!-- Rotary Handle Bar -->
+                                <div class="w-16 h-5 bg-gradient-to-b from-amber-300 to-amber-500 rounded-full shadow-md border border-amber-600/40 flex items-center justify-center">
+                                    <div class="w-2.5 h-2.5 rounded-full bg-white/80"></div>
+                                </div>
+                            </button>
+                            <span class="text-[11px] font-bold text-rose-100 mt-2">點擊旋鈕</span>
+                        </div>
+
+                        <!-- Capsule Exit Chute -->
+                        <div class="flex flex-col items-center">
+                            <div class="w-24 h-24 rounded-2xl bg-slate-900 shadow-inner border-4 border-rose-800 relative overflow-hidden flex items-end justify-center pb-2">
+                                <!-- Chute Flap -->
+                                <div class="absolute top-0 inset-x-0 h-6 bg-gradient-to-b from-slate-800 to-slate-900/90 border-b border-slate-700/80 z-10"></div>
+
+                                <!-- Dropped Opaque Two-Tone Capsule Visual -->
+                                <div id="dropped-capsule" onclick="reopenLastWinnerModal()" class="hidden cursor-pointer absolute bottom-2 left-1/2 -translate-x-1/2 w-14 h-14 rounded-full shadow-lg flex flex-col overflow-hidden border-2 border-white z-20" title="點擊查看中獎抽獎券">
+                                    <div id="dropped-capsule-top" class="w-full h-1/2 bg-rose-500"></div>
+                                    <div class="w-full h-1/2 bg-white border-t border-slate-300 flex items-center justify-center">
+                                        <span class="text-[9px] font-black text-slate-600 tracking-tighter">OPEN</span>
+                                    </div>
+                                </div>
+
+                                <span id="chute-placeholder" class="text-[10px] font-bold text-slate-500 mb-2">取蛋口</span>
+                            </div>
+                            <span class="text-[11px] font-bold text-rose-100 mt-2">扭蛋出口</span>
+                        </div>
+                    </div>
+
+                    <!-- Machine Feet -->
+                    <div class="w-full flex justify-between px-4 -mb-8 mt-3">
+                        <div class="w-10 h-3.5 bg-rose-900 rounded-b-xl"></div>
+                        <div class="w-10 h-3.5 bg-rose-900 rounded-b-xl"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Big Spin Button -->
+            <button type="button" id="btn-draw-main" onclick="triggerDraw()"
+                class="mt-7 w-full max-w-[300px] py-3.5 px-4 rounded-2xl bg-gradient-to-r from-rose-500 via-pink-500 to-rose-500 text-white font-black tracking-wider btn-arcade flex items-center justify-center gap-3 cursor-pointer">
+                <span class="text-2xl sm:text-3xl shrink-0">🎲</span>
+                <div id="btn-draw-text" class="flex flex-col items-center leading-tight text-center">
+                    <span id="btn-draw-sub" class="text-[11px] sm:text-xs font-bold text-rose-100 tracking-normal">第1輪保底（剩 152 粒）</span>
+                    <span id="btn-draw-primary" class="text-lg sm:text-xl font-black tracking-wider mt-0.5">立即扭蛋！</span>
+                </div>
+            </button>
+
+            <!-- Anti-Duplicate Rules Box -->
+            <div class="mt-5 w-full bg-white/95 backdrop-blur rounded-2xl border border-rose-100 p-4 space-y-3 shadow-sm">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-black text-slate-700 flex items-center gap-1.5">
+                        <span>🛡️</span> 防重複抽獎規則設定
+                    </div>
+                    <label class="flex items-center gap-1 text-[11px] font-bold text-rose-600 cursor-pointer select-none">
+                        <input type="checkbox" id="rule-auto-toggle-person" checked onchange="updateRules()"
+                            class="w-3.5 h-3.5 rounded text-rose-500 border-slate-300 cursor-pointer">
+                        <span>依輪次自動切換</span>
+                    </label>
+                </div>
+                <div id="rule-auto-hint" class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                    ⚡ 目前第1輪保底：自動啟用「同一人不可重複中獎」；轉入第2輪加碼時自動開放重複抽中。
+                </div>
+
+                <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" id="rule-remove-ticket" checked onchange="updateRules()"
+                        class="mt-0.5 w-4 h-4 rounded text-rose-500 focus:ring-rose-400 border-slate-300 cursor-pointer">
+                    <div class="text-xs">
+                        <span class="font-bold text-slate-800 block">抽中後移除該張抽獎券（不重複抽中同一編號）</span>
+                        <span class="text-slate-500">例如抽中「Lily #02」後，該券移出，她其餘的券仍可繼續抽。</span>
+                    </div>
+                </label>
+
+                <label class="flex items-start gap-2.5 cursor-pointer select-none pt-1 border-t border-slate-100">
+                    <input type="checkbox" id="rule-remove-person" onchange="updateRules()"
+                        class="mt-0.5 w-4 h-4 rounded text-rose-500 focus:ring-rose-400 border-slate-300 cursor-pointer">
+                    <div class="text-xs">
+                        <span class="font-bold text-slate-800 block">同一人不可重複中獎（中一次即移除該人所有券）</span>
+                        <span class="text-slate-500">勾選後，一旦某位參加者中獎，其名下所有編號扭蛋會全部移出。</span>
+                    </div>
+                </label>
+            </div>
+        </section>
+
+        <!-- RIGHT COLUMN: Prize Totals & Winner History (4 cols) -->
+        <section class="lg:col-span-4 bg-white/95 backdrop-blur rounded-3xl shadow-lg border border-rose-100/80 p-5 flex flex-col gap-4">
+            <!-- Header & Counter -->
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-black text-slate-800 flex items-center gap-1.5">
+                        <span>🏆</span>
+                        <span id="winner-panel-title">10月 獎金統計與中獎紀錄</span>
+                    </h2>
+                    <p id="winner-stats-text" class="text-xs text-slate-500 font-medium mt-0.5">
+                        已抽出 0 輪（總獎金 $0）
+                    </p>
+                </div>
+
+                <button type="button" id="btn-clear-winners" onclick="confirmClearWinners()"
+                    class="text-xs font-bold text-slate-400 hover:text-rose-600 px-2.5 py-1.5 rounded-xl hover:bg-rose-50 transition cursor-pointer">
+                    清空紀錄
+                </button>
+            </div>
+
+            <!-- Export / Copy Actions -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="copyWinnersToClipboard()"
+                    class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95">
+                    <span>📋</span>
+                    <span>複製結果</span>
+                </button>
+                <button type="button" onclick="exportWinnersCSV()"
+                    class="py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-900 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95">
+                    <span>📥</span>
+                    <span>匯出 CSV</span>
+                </button>
+            </div>
+
+            <!-- Per-Person Total Prize Money Summary Box -->
+            <div class="bg-gradient-to-br from-amber-50/90 to-rose-50/60 rounded-2xl border border-amber-200/80 p-3">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-black text-amber-950 flex items-center gap-1">
+                        <span>💰</span>
+                        <span>每人總獎金統計</span>
+                    </span>
+                    <span id="grand-total-prize-badge" class="text-xs font-black px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950">
+                        合計：$0
+                    </span>
+                </div>
+                <div id="prize-summary-list" class="space-y-1.5 max-h-[175px] overflow-y-auto pr-0.5">
+                    <!-- Dynamically rendered -->
+                </div>
+            </div>
+
+            <!-- Scrollable Winner History List -->
+            <div class="flex items-center justify-between px-1 -mb-2">
+                <span class="text-xs font-black text-slate-600">📜 逐輪中獎明細</span>
+                <span class="text-[11px] text-slate-400">最新在前</span>
+            </div>
+            <div id="winner-list" class="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                <!-- Dynamically rendered -->
+            </div>
+        </section>
+    </main>
+
+    <!-- =========================================================
+         MODAL 1: WINNER CELEBRATION MODAL
+    ========================================================= -->
+    <div id="winner-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-amber-300 relative animate-modal-pop">
+            <div class="inline-block px-3.5 py-1 rounded-full bg-rose-100 text-rose-700 font-black text-xs tracking-wider mb-3">
+                🎉 CONGRATULATIONS 🎉
+            </div>
+
+            <!-- Enlarged Two-Tone Capsule Graphic -->
+            <div class="w-24 h-24 mx-auto mb-4 rounded-full shadow-xl border-4 border-white overflow-hidden flex flex-col relative">
+                <div id="modal-capsule-top" class="w-full h-1/2 bg-rose-500"></div>
+                <div class="w-full h-1/2 bg-gradient-to-b from-white to-slate-200 border-t-2 border-slate-300 flex items-center justify-center">
+                    <span class="text-xs font-black text-amber-500">★ LUCKY ★</span>
+                </div>
+            </div>
+
+            <!-- Prize Tag (if entered) -->
+            <div id="modal-prize-tag" class="hidden mb-2">
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-100 text-amber-900 font-black text-xs border border-amber-300">
+                    <span>🎁</span>
+                    <span id="modal-prize-text">頭獎</span>
+                </span>
+            </div>
+
+            <!-- Winner Formatted Ticket -->
+            <div class="text-xs font-bold text-slate-400">恭喜抽中幸運號碼</div>
+            <div id="modal-winner-ticket" class="text-3xl sm:text-4xl font-black text-rose-600 tracking-tight my-1.5 break-words">
+                Jimmy #01
+            </div>
+            <div id="modal-winner-sub" class="text-xs font-medium text-slate-500 mb-3">
+                10月抽獎池 • 第 1 輪抽出
+            </div>
+
+            <div id="modal-remaining-info" class="text-xs font-bold text-amber-700 bg-amber-50 py-1.5 px-3 rounded-xl inline-block mb-5 border border-amber-200/70">
+                機內尚餘 151 粒扭蛋
+            </div>
+
+            <!-- Modal Buttons -->
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="closeWinnerModal()"
+                    class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-sm transition cursor-pointer">
+                    關閉
+                </button>
+                <button type="button" id="modal-btn-next" onclick="closeWinnerModalAndDraw()"
+                    class="py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white font-black text-sm shadow-md transition cursor-pointer">
+                    🎲 再抽一粒！
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 2: BULK IMPORT PARTICIPANTS MODAL
+    ========================================================= -->
+    <div id="bulk-modal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-100 animate-modal-pop">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">
+                    <span>📋</span>
+                    <span>批次匯入參加者</span>
+                </h3>
+                <button type="button" onclick="closeBulkModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 font-bold cursor-pointer">✕</button>
+            </div>
+
+            <p class="text-xs text-slate-500 leading-relaxed mb-3">
+                每行輸入一位參加者，支援「<span class="font-bold text-slate-700">名字 數量</span>」或「<span class="font-bold text-slate-700">名字, 數量</span>」格式（未填數量預設為 1 張；同名會自動累加）：
+            </p>
+
+            <textarea id="bulk-textarea" rows="6" placeholder="例如：&#10;Ken 5&#10;Amy, 3&#10;David x 10&#10;Chloe"
+                class="w-full p-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-400 mb-4"></textarea>
+
+            <div class="flex justify-end gap-2.5">
+                <button type="button" onclick="closeBulkModal()"
+                    class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition cursor-pointer">
+                    取消
+                </button>
+                <button type="button" onclick="processBulkImport()"
+                    class="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-black text-sm shadow-sm transition cursor-pointer">
+                    確認匯入
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL 3: CUSTOM CONFIRMATION MODAL (Replaces native confirm)
+    ========================================================= -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-rose-100 animate-modal-pop text-center">
+            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 text-2xl flex items-center justify-center mx-auto mb-3">
+                ⚠️
+            </div>
+            <h3 id="confirm-modal-title" class="text-lg font-black text-slate-800 mb-1.5">確認操作</h3>
+            <p id="confirm-modal-message" class="text-xs sm:text-sm text-slate-500 leading-relaxed mb-5">
+                確定要執行此操作嗎？
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="closeConfirmModal()"
+                    class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition cursor-pointer">
+                    取消
+                </button>
+                <button type="button" id="confirm-modal-ok"
+                    class="py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-black text-sm shadow-sm transition cursor-pointer">
+                    確定執行
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. STATE & CONSTANTS
+        ========================================================= */
+        const STORAGE_KEY = 'hk_gashapon_lucky_draw_v5_rounds_prize';
+
+        // 10月增長預設名單（Jimmy: 64, Sarah: 48, Lily: 19, Reason: 13, Anson: 8 -> 共 152 張）
+        const DEFAULT_OCT_PARTICIPANTS = [
+            { id: 'oct_jimmy', name: 'Jimmy', count: 64 },
+            { id: 'oct_sarah', name: 'Sarah', count: 48 },
+            { id: 'oct_lily', name: 'Lily', count: 19 },
+            { id: 'oct_reason', name: 'Reason', count: 13 },
+            { id: 'oct_anson', name: 'Anson', count: 8 }
+        ];
+
+        // 11月同比增長預設名單（Jimmy: 10, Sarah: 55, Lily: 15, Reason: 31, Anson: 7, Sam: 3 -> 共 121 張）
+        const DEFAULT_NOV_PARTICIPANTS = [
+            { id: 'nov_jimmy', name: 'Jimmy', count: 10 },
+            { id: 'nov_sarah', name: 'Sarah', count: 55 },
+            { id: 'nov_lily', name: 'Lily', count: 15 },
+            { id: 'nov_reason', name: 'Reason', count: 31 },
+            { id: 'nov_anson', name: 'Anson', count: 7 },
+            { id: 'nov_sam', name: 'Sam', count: 3 }
+        ];
+
+        const CAPSULE_COLORS = [
+            { name: '珊瑚紅', hex: '#FF4757', dark: '#C0392B' },
+            { name: '檸檬黃', hex: '#FFA502', dark: '#D35400' },
+            { name: '天空藍', hex: '#1E90FF', dark: '#1B4F72' },
+            { name: '薄荷綠', hex: '#2ED573', dark: '#1E8449' },
+            { name: '香芋紫', hex: '#9B59B6', dark: '#6C3483' },
+            { name: '蜜桃粉', hex: '#FF6B81', dark: '#B03A2E' },
+            { name: '活力橙', hex: '#FF7F50', dark: '#A04000' },
+            { name: '湖水青', hex: '#00CEC9', dark: '#0E6251' }
+        ];
+
+        function createEmptyPool(defaultParticipants = []) {
+            return {
+                participants: defaultParticipants.map(p => ({ ...p })),
+                drawnTicketIds: [],
+                drawnPersonIds: [],
+                round1WinnerPersonIds: [],
+                winners: [],
+                stage: 'round1', // 'round1' (保底) | 'round2' (加碼)
+                autoSwitchStage: true,
+                round1Quota: defaultParticipants.length || 5,
+                autoTogglePersonRule: true,
+                // 第1輪保底預設「同一人不可重複中獎」= true；第2輪加碼自動切換為 false
+                removeTicketOnWin: true,
+                removePersonOnWin: true,
+                prizeName: '',
+                prizeAmountInput: ''
+            };
+        }
+
+        let appState = {
+            activeMonth: 'oct', // 'oct' | 'nov'
+            soundEnabled: true,
+            pools: {
+                oct: createEmptyPool(DEFAULT_OCT_PARTICIPANTS),
+                nov: createEmptyPool(DEFAULT_NOV_PARTICIPANTS)
+            }
+        };
+
+        function getPool() {
+            return appState.pools[appState.activeMonth];
+        }
+
+        function formatMoney(num) {
+            const val = Number(num) || 0;
+            return '$' + val.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        }
+
+        function parsePrizeAmount(rawAmountInput, prizeName) {
+            if (rawAmountInput !== undefined && rawAmountInput !== null && String(rawAmountInput).trim() !== '') {
+                const parsed = parseFloat(String(rawAmountInput).replace(/[,，$\s]/g, ''));
+                if (!isNaN(parsed) && isFinite(parsed)) {
+                    return Math.max(0, parsed);
+                }
+            }
+            if (prizeName) {
+                // Match patterns like $500, $1,200, HK$800, 500元, 1000
+                const currencyMatch = String(prizeName).match(/(?:HK\$|US\$|\$|港幣|元|圓)\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)|([0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*(?:元|圓|\$)/i);
+                if (currencyMatch) {
+                    const numStr = (currencyMatch[1] || currencyMatch[2] || '').replace(/,/g, '');
+                    const n = parseFloat(numStr);
+                    if (!isNaN(n) && isFinite(n)) return Math.max(0, n);
+                }
+            }
+            return 0;
+        }
+
+        function applyAutoPersonRuleForStage(pool) {
+            if (!pool.autoTogglePersonRule) return false;
+            const desired = (pool.stage === 'round1');
+            if (pool.removePersonOnWin !== desired) {
+                pool.removePersonOnWin = desired;
+                return true;
+            }
+            return false;
+        }
+
+        function setStage(targetStage, silent = false) {
+            if (isSpinning) {
+                showToast('扭蛋轉動中，請稍候再切換輪次！', '⏳');
+                return;
+            }
+            if (targetStage !== 'round1' && targetStage !== 'round2') return;
+            const pool = getPool();
+            pool.stage = targetStage;
+            applyAutoPersonRuleForStage(pool);
+            saveToStorage();
+            renderAll();
+            syncDomeCapsules();
+            if (!silent) {
+                const label = targetStage === 'round1' ? '第 1 輪保底（防重複中獎已開啟）' : '第 2 輪加碼（可重複中獎已開放）';
+                showToast(`已切換至「${label}」`, targetStage === 'round1' ? '🛡️' : '🔥');
+            }
+        }
+
+        function updateStageSettings() {
+            const pool = getPool();
+            const autoEl = document.getElementById('auto-switch-stage');
+            const quotaEl = document.getElementById('input-r1-quota');
+            if (autoEl) pool.autoSwitchStage = !!autoEl.checked;
+            if (quotaEl) {
+                const q = parseInt(quotaEl.value, 10);
+                pool.round1Quota = (!isNaN(q) && q >= 1) ? Math.min(500, q) : Math.max(1, pool.participants.length);
+                quotaEl.value = String(pool.round1Quota);
+            }
+            saveToStorage();
+            renderAll();
+        }
+
+        let isSpinning = false;
+        let lastWinnerRecord = null;
+        let domeCapsules = [];
+        let domeCanvasSize = 264;
+        let domeAnimationStarted = false;
+        let domeResizeBound = false;
+
+        /* =========================================================
+           2. WEB AUDIO API SOUND SYNTHESIZER
+        ========================================================= */
+        let audioCtx = null;
+
+        function ensureAudioContext() {
+            if (!appState.soundEnabled) return null;
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) {
+                        audioCtx = new AudioContextClass();
+                    }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                return audioCtx;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function playSound(type) {
+            const ctx = ensureAudioContext();
+            if (!ctx) return;
+            try {
+                const now = ctx.currentTime;
+                if (type === 'spin') {
+                    for (let i = 0; i < 8; i++) {
+                        const t = now + i * 0.075;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(320 + (i % 3) * 75, t);
+                        osc.frequency.exponentialRampToValueAtTime(140, t + 0.045);
+                        gain.gain.setValueAtTime(0.14, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(t);
+                        osc.stop(t + 0.055);
+                    }
+                } else if (type === 'drop') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(160, now + 0.24);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.27);
+                } else if (type === 'win') {
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const start = now + idx * 0.09;
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = idx === notes.length - 1 ? 'triangle' : 'sine';
+                        osc.frequency.setValueAtTime(freq, start);
+                        gain.gain.setValueAtTime(0.18, start);
+                        gain.gain.exponentialRampToValueAtTime(0.001, start + (idx === notes.length - 1 ? 0.5 : 0.22));
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(start);
+                        osc.stop(start + (idx === notes.length - 1 ? 0.52 : 0.24));
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            appState.soundEnabled = !appState.soundEnabled;
+            updateSoundUI();
+            saveToStorage();
+            if (appState.soundEnabled) {
+                playSound('drop');
+                showToast('音效已開啟', '🔊');
+            } else {
+                showToast('音效已靜音', '🔇');
+            }
+        }
+
+        function updateSoundUI() {
+            const icon = document.getElementById('sound-icon');
+            const label = document.getElementById('sound-label');
+            if (icon) icon.textContent = appState.soundEnabled ? '🔊' : '🔇';
+            if (label) label.textContent = appState.soundEnabled ? '音效開啟' : '已靜音';
+        }
+
+        function syncPrizeInputsToUI(pool) {
+            const prizeInput = document.getElementById('input-prize');
+            const amountInput = document.getElementById('input-prize-amount');
+            if (prizeInput) prizeInput.value = pool.prizeName || '';
+            if (amountInput) amountInput.value = pool.prizeAmountInput || '';
+        }
+
+        function switchMonth(monthKey) {
+            if (isSpinning) {
+                showToast('扭蛋轉動中，請稍候再切換月份！', '⏳');
+                return;
+            }
+            if (monthKey !== 'oct' && monthKey !== 'nov') return;
+
+            const prevPool = getPool();
+            const prizeInput = document.getElementById('input-prize');
+            const amountInput = document.getElementById('input-prize-amount');
+            if (prizeInput) prevPool.prizeName = prizeInput.value;
+            if (amountInput) prevPool.prizeAmountInput = amountInput.value;
+
+            appState.activeMonth = monthKey;
+            const currentPool = getPool();
+            lastWinnerRecord = currentPool.winners.length > 0 ? currentPool.winners[0] : null;
+            syncPrizeInputsToUI(currentPool);
+
+            const droppedEl = document.getElementById('dropped-capsule');
+            const droppedTopEl = document.getElementById('dropped-capsule-top');
+            const placeholderEl = document.getElementById('chute-placeholder');
+
+            if (lastWinnerRecord && droppedEl && droppedTopEl && placeholderEl) {
+                const topColor = lastWinnerRecord.color?.hex || '#FF4757';
+                const darkColor = lastWinnerRecord.color?.dark || '#C0392B';
+                droppedTopEl.style.background = `radial-gradient(circle at 35% 30%, ${topColor} 0%, ${darkColor} 100%)`;
+                placeholderEl.classList.add('hidden');
+                droppedEl.classList.remove('hidden');
+            } else if (droppedEl && placeholderEl) {
+                droppedEl.classList.add('hidden');
+                placeholderEl.classList.remove('hidden');
+            }
+
+            saveToStorage();
+            renderAll();
+            syncDomeCapsules();
+            showToast(`已切換至「${monthKey === 'oct' ? '10月抽獎池' : '11月抽獎池'}」`, monthKey === 'oct' ? '🍂' : '🍁');
+        }
+
+        /* =========================================================
+           3. TICKET GENERATION & POOL LOGIC
+        ========================================================= */
+        function getAllIssuedTicketsForPool(pool) {
+            const all = [];
+            pool.participants.forEach((p, pIdx) => {
+                const padLen = Math.max(2, String(p.count).length);
+                for (let i = 1; i <= p.count; i++) {
+                    const ticketId = `${p.id}__${i}`;
+                    const numStr = String(i).padStart(padLen, '0');
+                    const color = CAPSULE_COLORS[(pIdx + i) % CAPSULE_COLORS.length];
+                    all.push({
+                        ticketId,
+                        participantId: p.id,
+                        participantName: p.name,
+                        ticketNumber: i,
+                        formattedTicket: `${p.name} #${numStr}`,
+                        color
+                    });
+                }
+            });
+            return all;
+        }
+
+        function getAvailableTicketsForPool(pool) {
+            const all = getAllIssuedTicketsForPool(pool);
+            const drawnTicketSet = new Set(pool.drawnTicketIds);
+            const drawnPersonSet = new Set(pool.drawnPersonIds);
+
+            return all.filter(t => {
+                if (pool.removePersonOnWin && drawnPersonSet.has(t.participantId)) {
+                    return false;
+                }
+                if (pool.removeTicketOnWin && drawnTicketSet.has(t.ticketId)) {
+                    return false;
+                }
+                return true;
+            });
+        }
+
+        function getAllIssuedTickets() {
+            return getAllIssuedTicketsForPool(getPool());
+        }
+
+        function getAvailableTickets() {
+            return getAvailableTicketsForPool(getPool());
+        }
+
+        /* =========================================================
+           4. PARTICIPANT CRUD & BULK IMPORT
+        ========================================================= */
+        function handleAddParticipant(e) {
+            if (e && typeof e.preventDefault === 'function') {
+                e.preventDefault();
+            }
+            if (isSpinning) {
+                showToast('扭蛋轉動中，請稍候再編輯名單！', '⏳');
+                return;
+            }
+            const nameInput = document.getElementById('input-name');
+            const countInput = document.getElementById('input-count');
+            if (!nameInput || !countInput) return;
+
+            const name = nameInput.value.trim().replace(/\s+/g, ' ');
+            let count = parseInt(countInput.value, 10);
+
+            if (!name) {
+                showToast('請先輸入參加者名稱！', '⚠️');
+                nameInput.focus();
+                return;
+            }
+
+            if (isNaN(count) || count < 1) {
+                count = 1;
+            } else if (count > 999) {
+                count = 999;
+            }
+
+            const pool = getPool();
+            const existing = pool.participants.find(p => p.name.toLowerCase() === name.toLowerCase());
+            if (existing) {
+                existing.count = Math.min(999, existing.count + count);
+                showToast(`已為「${existing.name}」累加 ${count} 張抽獎券（現共 ${existing.count} 張）`, '🎟️');
+            } else {
+                pool.participants.unshift({
+                    id: `${appState.activeMonth}_` + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                    name,
+                    count
+                });
+                if (pool.stage === 'round1' && pool.winners.length === 0) {
+                    pool.round1Quota = pool.participants.length;
+                }
+                showToast(`已成功加入「${name}」（${count} 張抽獎券）`, '✅');
+            }
+
+            nameInput.value = '';
+            countInput.value = '1';
+            nameInput.focus();
+
+            saveToStorage();
+            renderAll();
+            syncDomeCapsules();
+        }
+
+        function adjustParticipantCount(id, delta) {
+            if (isSpinning) return;
+            const pool = getPool();
+            const p = pool.participants.find(item => item.id === id);
+            if (!p) return;
+
+            const nextCount = p.count + delta;
+            if (nextCount < 1) {
+                removeParticipant(id);
+                return;
+            }
+            if (nextCount > 999) return;
+
+            p.count = nextCount;
+            saveToStorage();
+            renderAll();
+            syncDomeCapsules();
+        }
+
+        function removeParticipant(id) {
+            if (isSpinning) return;
+            const pool = getPool();
+            const p = pool.participants.find(item => item.id === id);
+            pool.participants = pool.participants.filter(item => item.id !== id);
+            pool.drawnTicketIds = pool.drawnTicketIds.filter(tid => !tid.startsWith(id + '__'));
+            pool.drawnPersonIds = pool.drawnPersonIds.filter(pid => pid !== id);
+            pool.round1WinnerPersonIds = pool.round1WinnerPersonIds.filter(pid => pid !== id);
+
+            saveToStorage();
+            renderAll();
+            syncDomeCapsules();
+            if (p) showToast(`已移除「${p.name}」`, '🗑️');
+        }
+
+        function openBulkModal() {
+            if (isSpinning) {
+                showToast('扭蛋轉動中，請稍候！', '⏳');
+                return;
+            }
+            const modal = document.getElementById('bulk-modal');
+            const textarea = document.getElementById('bulk-textarea');
+            if (modal) modal.classList.remove('hidden');
+            if (textarea) setTimeout(() => textarea.focus(), 50);
+        }
+
+        function closeBulkModal() {
+            const modal = document.getElementById('bulk-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function processBulkImport() {
+            const textarea = document.getElementById('bulk-textarea');
+            if (!textarea) return;
+            const raw = textarea.value.trim();
+            if (!raw) {
+                showToast('請先貼上或輸入參加者名單！', '⚠️');
+                return;
+            }
+
+            const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            let addedPeople = 0;
+            let addedTickets = 0;
+            const pool = getPool();
+
+            lines.forEach((line, idx) => {
+                const match = line.match(/^(.+?)[\s,，:：\t×xX\*]+(\d+)$/);
+                let name = line;
+                let count = 1;
+
+                if (match) {
+                    name = match[1].trim();
+                    count = Math.max(1, Math.min(999, parseInt(match[2], 10)));
+                }
+
+                name = name.replace(/\s+/g, ' ');
+                if (!name) return;
+
+                const existing = pool.participants.find(p => p.name.toLowerCase() === name.toLowerCase());
+                if (existing) {
+                    existing.count = Math.min(999, existing.count + count);
+                } else {
+                    pool.participants.push({
+                        id: `${appState.activeMonth}_` + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+                        name,
+                        count
+                    });
+                }
+                addedPeople++;
+                addedTickets += count;
+            });
+
+            if (pool.stage === 'round1' && pool.winners.length === 0) {
+                pool.round1Quota = pool.participants.length;
+            }
+
+            textarea.value = '';
+            closeBulkModal();
+            saveToStorage();
+            renderAll();
+            syncDomeCapsules();
+            showToast(`成功匯入 ${addedPeople} 位參加者到${appState.activeMonth === 'oct' ? '10月' : '11月'}（共 ${addedTickets} 張）`, '🎉');
+        }
+
+        function confirmResetCurrentMonth() {
+            if (isSpinning) {
+                showToast('扭蛋轉動中，請稍候再重設！', '⏳');
+                return;
+            }
+            const monthLabel = appState.activeMonth === 'oct' ? '10月抽獎池' : '11月抽獎池';
+            openConfirmModal(
+                `重設「${monthLabel}」預設名單？`,
+                `此操作會將「${monthLabel}」還原為初始參加者名單與張數，重設為第1輪保底，並清空該月份的中獎紀錄與獎金統計。`,
+                () => {
+                    resetCurrentMonthDefault();
+                }
+            );
+        }
+
+        function resetCurrentMonthDefault() {
+            if (isSpinning) return;
+            const isOct = appState.activeMonth === 'oct';
+            const nextPool = createEmptyPool(isOct ? DEFAULT_OCT_PARTICIPANTS : DEFAULT_NOV_PARTICIPANTS);
+            appState.pools[appState.activeMonth] = nextPool;
+            lastWinnerRecord = null;
+
+            const dropped = document.getElementById('dropped-capsule');
+            const placeholder = document.getElementById('chute-placeholder');
+            if (dropped) dropped.classList.add('hidden');
+            if (placeholder) placeholder.classList.remove('hidden');
+            syncPrizeInputsToUI(nextPool);
+
+            saveToStorage();
+            renderAll();
+            syncDomeCapsules();
+            showToast(`已重設為 ${isOct ? '10月' : '11月'} 原始名單（第1輪保底）`, '🔄');
+        }
+
+        /* =========================================================
+           5. DRAW EXECUTION, STAGE PROGRESSION & PRIZE CALCULATION
+        ========================================================= */
+        function updateRules() {
+            const pool = getPool();
+            const removeTicketEl = document.getElementById('rule-remove-ticket');
+            const removePersonEl = document.getElementById('rule-remove-person');
+            const autoToggleEl = document.getElementById('rule-auto-toggle-person');
+
+            pool.removeTicketOnWin = removeTicketEl ? removeTicketEl.checked : true;
+            pool.autoTogglePersonRule = autoToggleEl ? autoToggleEl.checked : true;
+            pool.removePersonOnWin = removePersonEl ? removePersonEl.checked : false;
+
+            if (pool.autoTogglePersonRule && document.activeElement === autoToggleEl) {
+                applyAutoPersonRuleForStage(pool);
+            }
+
+            saveToStorage();
+            renderAll();
+            syncDomeCapsules();
+        }
+
+        function triggerDraw() {
+            if (isSpinning) return;
+            const available = getAvailableTickets();
+            if (available.length === 0) {
+                showToast('扭蛋機內已沒有可抽的抽獎券！', '🫙');
+                return;
+            }
+
+            isSpinning = true;
+            updateDrawButtonState();
+            playSound('spin');
+
+            let randIndex = 0;
+            if (window.crypto && window.crypto.getRandomValues) {
+                const arr = new Uint32Array(1);
+                window.crypto.getRandomValues(arr);
+                randIndex = arr[0] % available.length;
+            } else {
+                randIndex = Math.floor(Math.random() * available.length);
+            }
+            const chosen = available[randIndex];
+
+            const knob = document.getElementById('gashapon-knob');
+            const machine = document.getElementById('gashapon-machine');
+            const droppedEl = document.getElementById('dropped-capsule');
+            const placeholderEl = document.getElementById('chute-placeholder');
+
+            if (droppedEl) {
+                droppedEl.classList.add('hidden');
+                droppedEl.classList.remove('animate-capsule-drop');
+            }
+            if (placeholderEl) placeholderEl.classList.remove('hidden');
+
+            if (knob) {
+                knob.classList.remove('animate-knob-spin');
+                void knob.offsetWidth;
+                knob.classList.add('animate-knob-spin');
+            }
+            if (machine) {
+                machine.classList.add('animate-machine-shake');
+            }
+
+            domeCapsules.forEach(c => {
+                c.vx += (Math.random() - 0.5) * 14;
+                c.vy += (Math.random() - 0.5) * 14 - 4;
+            });
+
+            setTimeout(() => {
+                if (machine) machine.classList.remove('animate-machine-shake');
+                playSound('drop');
+
+                const topColor = chosen.color?.hex || '#FF4757';
+                const darkColor = chosen.color?.dark || '#C0392B';
+                const droppedTopEl = document.getElementById('dropped-capsule-top');
+
+                if (droppedTopEl) {
+                    droppedTopEl.style.background = `radial-gradient(circle at 35% 30%, ${topColor} 0%, ${darkColor} 100%)`;
+                }
+                if (placeholderEl) placeholderEl.classList.add('hidden');
+                if (droppedEl) {
+                    droppedEl.classList.remove('hidden');
+                    droppedEl.classList.remove('animate-capsule-drop');
+                    void droppedEl.offsetWidth;
+                    droppedEl.classList.add('animate-capsule-drop');
+                }
+
+                const pool = getPool();
+                const prizeInput = document.getElementById('input-prize');
+                const amountInput = document.getElementById('input-prize-amount');
+                const prizeName = prizeInput ? prizeInput.value.trim() : '';
+                const rawAmount = amountInput ? amountInput.value.trim() : '';
+                pool.prizeName = prizeName;
+                pool.prizeAmountInput = rawAmount;
+
+                const prizeAmount = parsePrizeAmount(rawAmount, prizeName);
+                const activeStage = pool.stage === 'round2' ? 'round2' : 'round1';
+                const stageLabel = activeStage === 'round2' ? '第2輪加碼' : '第1輪保底';
+
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                const record = {
+                    id: 'w_' + Date.now(),
+                    month: appState.activeMonth,
+                    stage: activeStage,
+                    stageLabel,
+                    drawNumber: pool.winners.length + 1,
+                    ticketId: chosen.ticketId,
+                    participantId: chosen.participantId,
+                    participantName: chosen.participantName,
+                    ticketNumber: chosen.ticketNumber,
+                    formattedTicket: chosen.formattedTicket,
+                    prize: prizeName,
+                    prizeAmount,
+                    color: chosen.color,
+                    timestamp: timeStr
+                };
+
+                pool.winners.unshift(record);
+                lastWinnerRecord = record;
+
+                if (!pool.drawnTicketIds.includes(chosen.ticketId)) {
+                    pool.drawnTicketIds.push(chosen.ticketId);
+                }
+                if (!pool.drawnPersonIds.includes(chosen.participantId)) {
+                    pool.drawnPersonIds.push(chosen.participantId);
+                }
+                if (activeStage === 'round1' && !pool.round1WinnerPersonIds.includes(chosen.participantId)) {
+                    pool.round1WinnerPersonIds.push(chosen.participantId);
+                }
+
+                let autoSwitchedMsg = '';
+                if (activeStage === 'round1' && pool.autoSwitchStage) {
+                    const quota = Math.max(1, parseInt(pool.round1Quota, 10) || pool.participants.length || 1);
+                    const r1Count = pool.round1WinnerPersonIds.length;
+                    const remainingAfterDraw = getAvailableTicketsForPool(pool).length;
+                    if (r1Count >= quota || remainingAfterDraw === 0) {
+                        pool.stage = 'round2';
+                        const ruleChanged = applyAutoPersonRuleForStage(pool);
+                        autoSwitchedMsg = `已完成第1輪保底（${r1Count}人），自動進入「第2輪加碼」${ruleChanged ? '並開放同一人重複中獎' : ''}！`;
+                    }
+                }
+
+                saveToStorage();
+                renderAll();
+                syncDomeCapsules();
+
+                setTimeout(() => {
+                    isSpinning = false;
+                    updateDrawButtonState();
+                    showCelebrationModal(record, autoSwitchedMsg);
+                }, 480);
+
+            }, 720);
+        }
+
+        function showCelebrationModal(record, autoSwitchedMsg = '') {
+            playSound('win');
+            launchConfetti();
+
+            const modal = document.getElementById('winner-modal');
+            const topHalf = document.getElementById('modal-capsule-top');
+            const ticketEl = document.getElementById('modal-winner-ticket');
+            const subEl = document.getElementById('modal-winner-sub');
+            const remEl = document.getElementById('modal-remaining-info');
+            const prizeTag = document.getElementById('modal-prize-tag');
+            const prizeText = document.getElementById('modal-prize-text');
+            const nextBtn = document.getElementById('modal-btn-next');
+
+            const hex = record.color?.hex || '#FF4757';
+            const dark = record.color?.dark || '#C0392B';
+            if (topHalf) {
+                topHalf.style.background = `radial-gradient(circle at 35% 30%, ${hex} 0%, ${dark} 100%)`;
+            }
+
+            if (ticketEl) ticketEl.textContent = record.formattedTicket;
+            const monthLabel = record.month === 'nov' ? '11月抽獎池' : '10月抽獎池';
+            const rLabel = record.stageLabel || '第1輪保底';
+            if (subEl) subEl.textContent = `${monthLabel} • ${rLabel} • 第 ${record.drawNumber} 輪 • ${record.timestamp}`;
+
+            if (prizeTag && prizeText) {
+                const amtStr = record.prizeAmount > 0 ? ` (${formatMoney(record.prizeAmount)})` : '';
+                if (record.prize || record.prizeAmount > 0) {
+                    prizeText.textContent = `${record.prize || '獎金'}${amtStr}`;
+                    prizeTag.classList.remove('hidden');
+                } else {
+                    prizeTag.classList.add('hidden');
+                }
+            }
+
+            const remaining = getAvailableTickets().length;
+            if (remEl) {
+                remEl.textContent = autoSwitchedMsg
+                    ? `${autoSwitchedMsg}（尚餘 ${remaining} 粒）`
+                    : `機內尚餘 ${remaining} 粒扭蛋`;
+            }
+
+            if (nextBtn) {
+                if (remaining > 0) {
+                    nextBtn.disabled = false;
+                    nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    nextBtn.disabled = true;
+                    nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            }
+
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function reopenLastWinnerModal() {
+            if (lastWinnerRecord && !isSpinning) {
+                showCelebrationModal(lastWinnerRecord);
+            }
+        }
+
+        function closeWinnerModal() {
+            const modal = document.getElementById('winner-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function closeWinnerModalAndDraw() {
+            closeWinnerModal();
+            setTimeout(() => {
+                triggerDraw();
+            }, 180);
+        }
+
+        function updateDrawButtonState() {
+            const available = getAvailableTickets().length;
+            const pool = getPool();
+            const btnMain = document.getElementById('btn-draw-main');
+            const btnKnob = document.getElementById('gashapon-knob');
+            const btnSub = document.getElementById('btn-draw-sub');
+            const btnPrimary = document.getElementById('btn-draw-primary');
+
+            const disabled = isSpinning || available === 0;
+            if (btnMain) btnMain.disabled = disabled;
+            if (btnKnob) btnKnob.disabled = disabled;
+
+            const stageShort = pool.stage === 'round2' ? '第2輪加碼' : '第1輪保底';
+            if (btnSub && btnPrimary) {
+                if (isSpinning) {
+                    btnSub.textContent = `${stageShort} • 幸運抽取中`;
+                    btnPrimary.textContent = '扭蛋轉動中...';
+                } else if (available === 0) {
+                    btnSub.textContent = `${stageShort} • 抽獎池已清空`;
+                    btnPrimary.textContent = '已無剩餘扭蛋';
+                } else {
+                    btnSub.textContent = `${stageShort}（剩 ${available} 粒）`;
+                    btnPrimary.textContent = '立即扭蛋！';
+                }
+            }
+        }
+
+        /* =========================================================
+           6. RENDER UI PANELS & PRIZE TOTALS
+        ========================================================= */
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function computePersonPrizeTotals(pool) {
+            const map = new Map();
+
+            pool.participants.forEach(p => {
+                map.set(p.participantId || p.id, {
+                    participantId: p.id,
+                    name: p.name,
+                    round1Amount: 0,
+                    round2Amount: 0,
+                    totalAmount: 0,
+                    winCount: 0,
+                    round1Count: 0,
+                    round2Count: 0
+                });
+            });
+
+            pool.winners.forEach(w => {
+                const pid = w.participantId;
+                if (!map.has(pid)) {
+                    map.set(pid, {
+                        participantId: pid,
+                        name: w.participantName,
+                        round1Amount: 0,
+                        round2Amount: 0,
+                        totalAmount: 0,
+                        winCount: 0,
+                        round1Count: 0,
+                        round2Count: 0
+                    });
+                }
+                const entry = map.get(pid);
+                const amt = Number(w.prizeAmount) || 0;
+                entry.totalAmount += amt;
+                entry.winCount += 1;
+                if (w.stage === 'round2') {
+                    entry.round2Amount += amt;
+                    entry.round2Count += 1;
+                } else {
+                    entry.round1Amount += amt;
+                    entry.round1Count += 1;
+                }
+            });
+
+            return Array.from(map.values()).sort((a, b) => {
+                if (b.totalAmount !== a.totalAmount) return b.totalAmount - a.totalAmount;
+                if (b.winCount !== a.winCount) return b.winCount - a.winCount;
+                return a.name.localeCompare(b.name);
+            });
+        }
+
+        function renderStageAndRulesUI(pool) {
+            const isR1 = pool.stage !== 'round2';
+            const btnR1 = document.getElementById('btn-stage-r1');
+            const btnR2 = document.getElementById('btn-stage-r2');
+            const progressBadge = document.getElementById('stage-progress-badge');
+            const autoSwitchEl = document.getElementById('auto-switch-stage');
+            const quotaEl = document.getElementById('input-r1-quota');
+
+            if (btnR1 && btnR2) {
+                if (isR1) {
+                    btnR1.className = 'px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-emerald-500 text-white shadow-sm';
+                    btnR2.className = 'px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-slate-100 text-slate-600 hover:bg-amber-100/70';
+                } else {
+                    btnR2.className = 'px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-amber-500 text-white shadow-sm';
+                    btnR1.className = 'px-3 py-2 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-slate-100 text-slate-600 hover:bg-emerald-100/70';
+                }
+            }
+
+            const quota = Math.max(1, parseInt(pool.round1Quota, 10) || pool.participants.length || 1);
+            const r1DoneCount = pool.round1WinnerPersonIds.length;
+            if (progressBadge) {
+                progressBadge.textContent = isR1
+                    ? `第1輪保底：${r1DoneCount} / ${quota} 人`
+                    : `第2輪加碼進行中（保底 ${r1DoneCount} 人）`;
+                progressBadge.className = isR1
+                    ? 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+                    : 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+            }
+
+            if (autoSwitchEl) autoSwitchEl.checked = !!pool.autoSwitchStage;
+            if (quotaEl && document.activeElement !== quotaEl) {
+                quotaEl.value = String(quota);
+            }
+
+            const ruleTicketEl = document.getElementById('rule-remove-ticket');
+            const rulePersonEl = document.getElementById('rule-remove-person');
+            const autoToggleEl = document.getElementById('rule-auto-toggle-person');
+            const autoHintEl = document.getElementById('rule-auto-hint');
+
+            if (ruleTicketEl) ruleTicketEl.checked = !!pool.removeTicketOnWin;
+            if (rulePersonEl) rulePersonEl.checked = !!pool.removePersonOnWin;
+            if (autoToggleEl) autoToggleEl.checked = !!pool.autoTogglePersonRule;
+
+            if (autoHintEl) {
+                if (pool.autoTogglePersonRule) {
+                    autoHintEl.textContent = isR1
+                        ? '🛡️ 第1輪保底：已自動啟用「同一人不可重複中獎」；達保底名額或轉第2輪時自動開放。'
+                        : '🔥 第2輪加碼：已自動取消「同一人不可重複中獎」，已中獎者仍可憑剩餘券加碼！';
+                    autoHintEl.className = isR1
+                        ? 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/70'
+                        : 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/70';
+                } else {
+                    autoHintEl.textContent = '⚙️ 手動模式：目前不會隨第1／第2輪自動切換「同一人不可重複中獎」設定。';
+                    autoHintEl.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200/70';
+                }
+            }
+        }
+
+        function renderAll() {
+            const isOct = appState.activeMonth === 'oct';
+            const octAvail = getAvailableTicketsForPool(appState.pools.oct).length;
+            const novAvail = getAvailableTicketsForPool(appState.pools.nov).length;
+
+            const tabOct = document.getElementById('tab-oct');
+            const tabNov = document.getElementById('tab-nov');
+            const badgeOct = document.getElementById('tab-oct-badge');
+            const badgeNov = document.getElementById('tab-nov-badge');
+            const banner = document.getElementById('active-month-banner');
+            const brandPlate = document.getElementById('machine-brand-plate');
+
+            if (badgeOct) badgeOct.textContent = `${octAvail} 粒`;
+            if (badgeNov) badgeNov.textContent = `${novAvail} 粒`;
+
+            if (tabOct && tabNov) {
+                if (isOct) {
+                    tabOct.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-rose-500 text-white shadow-sm';
+                    if (badgeOct) badgeOct.className = 'px-2 py-0.5 rounded-full text-[11px] bg-white/25 text-white';
+                    tabNov.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-white text-slate-600 hover:bg-rose-100/60 border border-rose-200/70';
+                    if (badgeNov) badgeNov.className = 'px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-500';
+                } else {
+                    tabNov.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-rose-500 text-white shadow-sm';
+                    if (badgeNov) badgeNov.className = 'px-2 py-0.5 rounded-full text-[11px] bg-white/25 text-white';
+                    tabOct.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-black transition flex items-center justify-center gap-1.5 cursor-pointer bg-white text-slate-600 hover:bg-rose-100/60 border border-rose-200/70';
+                    if (badgeOct) badgeOct.className = 'px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-500';
+                }
+            }
+
+            const pool = getPool();
+            const stageTag = pool.stage === 'round2' ? '第2輪加碼' : '第1輪保底';
+            if (banner) {
+                banner.innerHTML = `
+                    <span>📌 ${isOct ? '10月抽獎池' : '11月抽獎池'} • ${stageTag}</span>
+                    <span class="text-[11px] text-rose-500">獨立紀錄與獎金</span>
+                `;
+            }
+            if (brandPlate) {
+                brandPlate.textContent = `★ ${isOct ? '10月' : '11月'}・${pool.stage === 'round2' ? '加碼輪' : '保底輪'} ★`;
+            }
+
+            const allTickets = getAllIssuedTickets();
+            const availTickets = getAvailableTickets();
+
+            const peopleCountEl = document.getElementById('stat-people-count');
+            const totalTicketsEl = document.getElementById('stat-total-tickets');
+            const remTicketsEl = document.getElementById('stat-remaining-tickets');
+
+            if (peopleCountEl) peopleCountEl.textContent = `${pool.participants.length} 人`;
+            if (totalTicketsEl) totalTicketsEl.textContent = `${allTickets.length} 張`;
+            if (remTicketsEl) remTicketsEl.textContent = `${availTickets.length} 粒`;
+
+            renderStageAndRulesUI(pool);
+
+            const emptyHint = document.getElementById('dome-empty-hint');
+            if (emptyHint) {
+                if (availTickets.length === 0) {
+                    emptyHint.classList.remove('hidden');
+                } else {
+                    emptyHint.classList.add('hidden');
+                }
+            }
+
+            renderParticipantList(pool, availTickets);
+            renderPrizeSummaryList(pool);
+            renderWinnerList(pool);
+            updateDrawButtonState();
+        }
+
+        function renderParticipantList(pool, availTickets) {
+            const listEl = document.getElementById('participant-list');
+            if (!listEl) return;
+
+            if (pool.participants.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-slate-400">
+                        <div class="text-2xl mb-1">📝</div>
+                        <div class="text-xs font-bold">目前尚無參加者</div>
+                        <div class="text-[11px] mt-0.5">請在上方輸入名稱或使用批次匯入</div>
+                    </div>
+                `;
+                return;
+            }
+
+            const availCountMap = {};
+            availTickets.forEach(t => {
+                availCountMap[t.participantId] = (availCountMap[t.participantId] || 0) + 1;
+            });
+
+            const totalAll = getAllIssuedTickets().length || 1;
+
+            listEl.innerHTML = pool.participants.map((p, idx) => {
+                const rem = availCountMap[p.id] || 0;
+                const isExhausted = rem === 0;
+                const pct = ((p.count / totalAll) * 100).toFixed(1);
+                const dotColor = CAPSULE_COLORS[idx % CAPSULE_COLORS.length].hex;
+
+                return `
+                    <div class="p-3 rounded-2xl border transition flex items-center justify-between gap-2 ${isExhausted ? 'bg-slate-50/70 border-slate-200/70 opacity-65' : 'bg-white border-rose-100/90 hover:border-rose-200 shadow-2xs'}">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${dotColor}"></span>
+                                <span class="font-black text-sm text-slate-800 truncate">${escapeHTML(p.name)}</span>
+                                ${isExhausted ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 shrink-0">已抽完</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-500 font-medium mt-0.5 pl-4">
+                                持有 <span class="font-bold text-slate-700">${p.count}</span> 張（佔 ${pct}%）• 剩餘 <span class="font-black ${rem > 0 ? 'text-rose-600' : 'text-slate-400'}">${rem}</span> 粒
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="adjustParticipantCount('${p.id}', -1)" title="減少 1 張"
+                                class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-black text-sm flex items-center justify-center transition cursor-pointer">
+                                -
+                            </button>
+                            <span class="w-8 text-center text-xs font-black text-slate-800">${p.count}</span>
+                            <button type="button" onclick="adjustParticipantCount('${p.id}', 1)" title="增加 1 張"
+                                class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-black text-sm flex items-center justify-center transition cursor-pointer">
+                                +
+                            </button>
+                            <button type="button" onclick="removeParticipant('${p.id}')" title="刪除此參加者"
+                                class="ml-1 w-7 h-7 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-500 text-xs flex items-center justify-center transition cursor-pointer">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPrizeSummaryList(pool) {
+            const listEl = document.getElementById('prize-summary-list');
+            const totalBadge = document.getElementById('grand-total-prize-badge');
+            const statsEl = document.getElementById('winner-stats-text');
+
+            const totals = computePersonPrizeTotals(pool);
+            const grandTotal = pool.winners.reduce((sum, w) => sum + (Number(w.prizeAmount) || 0), 0);
+            const uniqueWinners = new Set(pool.winners.map(w => w.participantId)).size;
+
+            if (totalBadge) {
+                totalBadge.textContent = `合計：${formatMoney(grandTotal)}`;
+            }
+            if (statsEl) {
+                statsEl.textContent = `已抽出 ${pool.winners.length} 輪（${uniqueWinners} 位得獎・總獎金 ${formatMoney(grandTotal)}）`;
+            }
+
+            if (!listEl) return;
+
+            if (totals.length === 0) {
+                listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-3">尚無參加者資料</div>`;
+                return;
+            }
+
+            listEl.innerHTML = totals.map(t => {
+                const subParts = [];
+                if (t.round1Count > 0) subParts.push(`保底${t.round1Count}次(${formatMoney(t.round1Amount)})`);
+                if (t.round2Count > 0) subParts.push(`加碼${t.round2Count}次(${formatMoney(t.round2Amount)})`);
+                const subText = subParts.length > 0 ? subParts.join('・') : '尚未中獎';
+
+                return `
+                    <div class="px-2.5 py-1.5 rounded-xl bg-white/90 border border-amber-100 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-black text-slate-800 truncate">${escapeHTML(t.name)}</div>
+                            <div class="text-[10px] text-slate-500 truncate">${escapeHTML(subText)}</div>
+                        </div>
+                        <div class="text-xs font-black shrink-0 ${t.totalAmount > 0 ? 'text-amber-700' : 'text-slate-400'}">
+                            ${formatMoney(t.totalAmount)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderWinnerList(pool) {
+            const listEl = document.getElementById('winner-list');
+            const titleEl = document.getElementById('winner-panel-title');
+            const clearBtn = document.getElementById('btn-clear-winners');
+
+            const monthLabel = appState.activeMonth === 'oct' ? '10月' : '11月';
+            if (titleEl) titleEl.textContent = `${monthLabel} 獎金統計與中獎紀錄`;
+
+            if (clearBtn) {
+                clearBtn.style.visibility = pool.winners.length > 0 ? 'visible' : 'hidden';
+            }
+
+            if (!listEl) return;
+
+            if (pool.winners.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 text-slate-400">
+                        <div class="text-2xl mb-1">🎁</div>
+                        <div class="text-xs font-bold text-slate-500">尚未抽出任何中獎者</div>
+                        <div class="text-[11px] mt-0.5">點擊扭蛋機旋鈕或「立即扭蛋！」開始</div>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = pool.winners.map((w, idx) => {
+                const topColor = w.color?.hex || '#FF4757';
+                const isLatest = idx === 0;
+                const isR2 = w.stage === 'round2';
+                const stageBadge = isR2
+                    ? '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">第2輪加碼</span>'
+                    : '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">第1輪保底</span>';
+
+                return `
+                    <div class="p-2.5 rounded-2xl border transition flex items-center gap-2.5 ${isLatest ? 'bg-gradient-to-r from-rose-50 to-amber-50/60 border-rose-200 shadow-2xs' : 'bg-white border-slate-100'}">
+                        <div class="w-9 h-9 rounded-full border-2 border-white shadow-sm overflow-hidden flex flex-col shrink-0">
+                            <div class="w-full h-1/2" style="background:${topColor}"></div>
+                            <div class="w-full h-1/2 bg-slate-100 border-t border-slate-300 flex items-center justify-center">
+                                <span class="text-[8px] font-black text-slate-500">#${w.drawNumber}</span>
+                            </div>
+                        </div>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-xs sm:text-sm font-black text-slate-800 truncate">${escapeHTML(w.formattedTicket)}</span>
+                                ${stageBadge}
+                                ${isLatest ? '<span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-rose-500 text-white">NEW</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                ${w.prize ? `<span class="text-[10px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">🎁 ${escapeHTML(w.prize)}</span>` : ''}
+                                ${w.prizeAmount > 0 ? `<span class="text-[10px] font-black text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">+${formatMoney(w.prizeAmount)}</span>` : ''}
+                                <span class="text-[10px] text-slate-400 font-medium">${escapeHTML(w.timestamp)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /* =========================================================
+           7. EXPORT, COPY & CUSTOM CONFIRM MODAL
+        ========================================================= */
+        function confirmClearWinners() {
+            if (isSpinning) return;
+            const pool = getPool();
+            if (pool.winners.length === 0) return;
+
+            const monthLabel = appState.activeMonth === 'oct' ? '10月抽獎池' : '11月抽獎池';
+            openConfirmModal(
+                `清空「${monthLabel}」中獎紀錄？`,
+                '清空後將把已抽出扭蛋放回機內、重設回第1輪保底與獎金統計，但保留目前的參加者名單。',
+                () => {
+                    pool.winners = [];
+                    pool.drawnTicketIds = [];
+                    pool.drawnPersonIds = [];
+                    pool.round1WinnerPersonIds = [];
+                    pool.stage = 'round1';
+                    applyAutoPersonRuleForStage(pool);
+                    lastWinnerRecord = null;
+
+                    const dropped = document.getElementById('dropped-capsule');
+                    const placeholder = document.getElementById('chute-placeholder');
+                    if (dropped) dropped.classList.add('hidden');
+                    if (placeholder) placeholder.classList.remove('hidden');
+
+                    saveToStorage();
+                    renderAll();
+                    syncDomeCapsules();
+                    showToast(`已清空「${monthLabel}」紀錄並重設為第1輪保底`, '🧹');
+                }
+            );
+        }
+
+        function copyWinnersToClipboard() {
+            const pool = getPool();
+            if (pool.winners.length === 0) {
+                showToast('目前尚無中獎紀錄可複製！', '⚠️');
+                return;
+            }
+
+            const monthLabel = appState.activeMonth === 'oct' ? '10月抽獎池' : '11月抽獎池';
+            const ordered = [...pool.winners].reverse();
+            const totals = computePersonPrizeTotals(pool).filter(t => t.winCount > 0 || t.totalAmount > 0);
+            const grandTotal = pool.winners.reduce((sum, w) => sum + (Number(w.prizeAmount) || 0), 0);
+
+            const lines = [
+                `🎪 歡樂扭蛋抽獎機 — ${monthLabel} 抽獎與獎金統計`,
+                '【逐輪中獎明細】',
+                ...ordered.map(w => {
+                    const st = w.stageLabel || (w.stage === 'round2' ? '第2輪加碼' : '第1輪保底');
+                    const prizePart = w.prize ? `【${w.prize}】` : '';
+                    const amtPart = w.prizeAmount > 0 ? ` ${formatMoney(w.prizeAmount)}` : '';
+                    return `第 ${w.drawNumber} 輪（${st}）：${w.formattedTicket} ${prizePart}${amtPart} (${w.timestamp})`;
+                }),
+                '',
+                `【每人總獎金統計（合計 ${formatMoney(grandTotal)}）】`,
+                ...totals.map(t => `• ${t.name}：總獎金 ${formatMoney(t.totalAmount)}（中獎 ${t.winCount} 次：保底 ${formatMoney(t.round1Amount)} / 加碼 ${formatMoney(t.round2Amount)}）`)
+            ];
+            const text = lines.join('\n');
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                const ok = document.execCommand('copy');
+                if (ok) {
+                    showToast(`已複製 ${ordered.length} 筆紀錄與每人總獎金統計！`, '📋');
+                } else {
+                    showToast('複製失敗，請手動選取匯出', '⚠️');
+                }
+            } catch (e) {
+                showToast('複製失敗，請改用匯出 CSV', '⚠️');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function exportWinnersCSV() {
+            const pool = getPool();
+            if (pool.winners.length === 0) {
+                showToast('目前尚無中獎紀錄可匯出！', '⚠️');
+                return;
+            }
+
+            const monthLabel = appState.activeMonth === 'oct' ? '10月' : '11月';
+            const ordered = [...pool.winners].reverse();
+            const totals = computePersonPrizeTotals(pool);
+            const totalMap = new Map(totals.map(t => [t.participantId, t.totalAmount]));
+
+            const headers = ['抽獎池月份', '抽出輪次', '輪次階段', '中獎抽獎券編號', '參加者姓名', '券號', '獎項名稱', '本輪獎金', '該人目前總獎金', '抽出時間'];
+
+            const escapeCSV = (val) => {
+                const str = String(val ?? '');
+                if (/[",\n]/.test(str)) {
+                    return `"${str.replace(/"/g, '""')}"`;
+                }
+                return str;
+            };
+
+            const rows = ordered.map(w => [
+                monthLabel,
+                w.drawNumber,
+                w.stageLabel || (w.stage === 'round2' ? '第2輪加碼' : '第1輪保底'),
+                w.formattedTicket,
+                w.participantName,
+                w.ticketNumber,
+                w.prize || '',
+                Number(w.prizeAmount) || 0,
+                totalMap.get(w.participantId) ?? (Number(w.prizeAmount) || 0),
+                w.timestamp
+            ].map(escapeCSV).join(','));
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `扭蛋抽獎獎金統計_${monthLabel}_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast(`已匯出「${monthLabel}」中獎與獎金統計 CSV！`, '📥');
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('confirm-modal-title');
+            const msgEl = document.getElementById('confirm-modal-message');
+            const okBtn = document.getElementById('confirm-modal-ok');
+
+            if (titleEl) titleEl.textContent = title;
+            if (msgEl) msgEl.textContent = message;
+            if (okBtn) {
+                okBtn.onclick = () => {
+                    closeConfirmModal();
+                    if (typeof onConfirm === 'function') onConfirm();
+                };
+            }
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        /* =========================================================
+           8. OPAQUE SOLID TWO-TONE CAPSULES DOME PHYSICS
+        ========================================================= */
+        function measureDomeCanvas() {
+            const canvas = document.getElementById('dome-canvas');
+            const wrapper = document.getElementById('dome-wrapper');
+            if (!canvas) return 264;
+
+            let size = 264;
+            if (wrapper) {
+                const rect = wrapper.getBoundingClientRect();
+                const candidate = Math.min(rect.width || 0, rect.height || 0);
+                if (candidate > 60) {
+                    size = Math.round(candidate);
+                } else if (window.innerWidth >= 640) {
+                    size = 280;
+                }
+            }
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(size * dpr);
+            canvas.height = Math.round(size * dpr);
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+            domeCanvasSize = size;
+            return size;
+        }
+
+        function initDomeCanvas() {
+            measureDomeCanvas();
+            syncDomeCapsules();
+
+            if (!domeAnimationStarted) {
+                domeAnimationStarted = true;
+                requestAnimationFrame(animateDome);
+            }
+
+            if (!domeResizeBound) {
+                domeResizeBound = true;
+                window.addEventListener('resize', () => {
+                    const prevSize = domeCanvasSize;
+                    const nextSize = measureDomeCanvas();
+                    if (prevSize > 0 && nextSize !== prevSize) {
+                        const ratio = nextSize / prevSize;
+                        domeCapsules.forEach(c => {
+                            c.x *= ratio;
+                            c.y *= ratio;
+                            c.r = Math.max(10, Math.min(18, nextSize * 0.056));
+                        });
+                    }
+                });
+            }
+        }
+
+        function syncDomeCapsules() {
+            const size = domeCanvasSize || measureDomeCanvas();
+            const available = getAvailableTickets();
+            const visualCount = Math.min(available.length, 48);
+            const radius = Math.max(11, Math.min(17, size * 0.055));
+            const cx = size / 2;
+            const cy = size / 2;
+            const maxOrbit = Math.max(10, size * 0.46 - radius);
+
+            const nextList = [];
+            for (let i = 0; i < visualCount; i++) {
+                const ticket = available[i];
+                const color = ticket.color || CAPSULE_COLORS[i % CAPSULE_COLORS.length];
+                const existing = domeCapsules[i];
+
+                if (existing) {
+                    existing.color = color;
+                    existing.r = radius;
+                    nextList.push(existing);
+                } else {
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = Math.sqrt(Math.random()) * maxOrbit;
+                    nextList.push({
+                        x: cx + Math.cos(angle) * dist,
+                        y: cy + Math.sin(angle) * dist,
+                        vx: (Math.random() - 0.5) * 2.2,
+                        vy: (Math.random() - 0.5) * 2.2,
+                        r: radius,
+                        angle: (Math.random() - 0.5) * 0.9,
+                        vAngle: (Math.random() - 0.5) * 0.05,
+                        color
+                    });
+                }
+            }
+            domeCapsules = nextList;
+        }
+
+        function drawOpaqueTwoToneCapsule(ctx, c) {
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            ctx.rotate(c.angle);
+
+            const r = c.r;
+            const topColor = c.color?.hex || '#FF4757';
+            const darkColor = c.color?.dark || '#C0392B';
+
+            ctx.beginPath();
+            ctx.arc(0, 0, r, Math.PI, 0, false);
+            ctx.closePath();
+            const topGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.45, r * 0.1, 0, -r * 0.2, r * 1.15);
+            topGrad.addColorStop(0, topColor);
+            topGrad.addColorStop(0.75, topColor);
+            topGrad.addColorStop(1, darkColor);
+            ctx.fillStyle = topGrad;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI, false);
+            ctx.closePath();
+            const botGrad = ctx.createRadialGradient(-r * 0.25, r * 0.2, r * 0.1, 0, r * 0.35, r * 1.1);
+            botGrad.addColorStop(0, '#FFFFFF');
+            botGrad.addColorStop(0.7, '#F8FAFC');
+            botGrad.addColorStop(1, '#CBD5E1');
+            ctx.fillStyle = botGrad;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(-r + 0.5, 0);
+            ctx.lineTo(r - 0.5, 0);
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.38)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.34, -r * 0.42, r * 0.22, r * 0.11, -0.55, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function animateDome() {
+            const canvas = document.getElementById('dome-canvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                const size = domeCanvasSize || 264;
+                const cx = size / 2;
+                const cy = size / 2;
+
+                if (ctx) {
+                    ctx.clearRect(0, 0, size, size);
+
+                    const gravity = isSpinning ? 0.08 : 0.24;
+                    const damping = isSpinning ? 0.985 : 0.965;
+
+                    for (let i = 0; i < domeCapsules.length; i++) {
+                        const c = domeCapsules[i];
+
+                        if (isSpinning && Math.random() < 0.25) {
+                            c.vx += (Math.random() - 0.5) * 3.4;
+                            c.vy += (Math.random() - 0.5) * 3.4 - 1.2;
+                            c.vAngle += (Math.random() - 0.5) * 0.08;
+                        }
+
+                        c.vy += gravity;
+                        c.vx *= damping;
+                        c.vy *= damping;
+                        c.vAngle *= 0.97;
+
+                        const maxSpd = isSpinning ? 12 : 5.5;
+                        const spd = Math.hypot(c.vx, c.vy);
+                        if (spd > maxSpd) {
+                            c.vx = (c.vx / spd) * maxSpd;
+                            c.vy = (c.vy / spd) * maxSpd;
+                        }
+
+                        c.x += c.vx;
+                        c.y += c.vy;
+                        c.angle += c.vAngle;
+
+                        const maxDist = Math.max(8, size * 0.475 - c.r);
+                        const dx = c.x - cx;
+                        const dy = c.y - cy;
+                        const dist = Math.hypot(dx, dy) || 0.001;
+                        if (dist > maxDist) {
+                            const nx = dx / dist;
+                            const ny = dy / dist;
+                            c.x = cx + nx * maxDist;
+                            c.y = cy + ny * maxDist;
+
+                            const dot = c.vx * nx + c.vy * ny;
+                            if (dot > 0) {
+                                c.vx -= 1.75 * dot * nx;
+                                c.vy -= 1.75 * dot * ny;
+                            }
+                        }
+                    }
+
+                    for (let i = 0; i < domeCapsules.length; i++) {
+                        for (let j = i + 1; j < domeCapsules.length; j++) {
+                            const a = domeCapsules[i];
+                            const b = domeCapsules[j];
+                            const dx = b.x - a.x;
+                            const dy = b.y - a.y;
+                            const minDist = a.r + b.r;
+                            const distSq = dx * dx + dy * dy;
+
+                            if (distSq > 0.0001 && distSq < minDist * minDist) {
+                                const dist = Math.sqrt(distSq);
+                                const nx = dx / dist;
+                                const ny = dy / dist;
+                                const overlap = (minDist - dist) * 0.5;
+
+                                a.x -= nx * overlap;
+                                a.y -= ny * overlap;
+                                b.x += nx * overlap;
+                                b.y += ny * overlap;
+
+                                const rvx = b.vx - a.vx;
+                                const rvy = b.vy - a.vy;
+                                const velAlongNormal = rvx * nx + rvy * ny;
+                                if (velAlongNormal < 0) {
+                                    const impulse = -0.82 * velAlongNormal;
+                                    a.vx -= impulse * nx;
+                                    a.vy -= impulse * ny;
+                                    b.vx += impulse * nx;
+                                    b.vy += impulse * ny;
+                                }
+                            }
+                        }
+                    }
+
+                    for (let i = 0; i < domeCapsules.length; i++) {
+                        drawOpaqueTwoToneCapsule(ctx, domeCapsules[i]);
+                    }
+                }
+            }
+
+            requestAnimationFrame(animateDome);
+        }
+
+        /* =========================================================
+           9. CONFETTI CELEBRATION & TOASTS
+        ========================================================= */
+        let confettiParticles = [];
+        let confettiRunning = false;
+
+        function launchConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            if (!canvas) return;
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#FF4757', '#FFA502', '#2ED573', '#1E90FF', '#9B59B6', '#FF6B81', '#FACC15'];
+            for (let i = 0; i < 85; i++) {
+                confettiParticles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.35,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: -Math.random() * 11 - 4,
+                    size: Math.random() * 7 + 5,
+                    color: colors[i % colors.length],
+                    rotation: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+
+            if (!confettiRunning) {
+                confettiRunning = true;
+                requestAnimationFrame(stepConfetti);
+            }
+        }
+
+        function stepConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            if (!canvas) {
+                confettiRunning = false;
+                return;
+            }
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                confettiRunning = false;
+                return;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = confettiParticles.length - 1; i >= 0; i--) {
+                const p = confettiParticles[i];
+                p.vy += 0.32;
+                p.vx *= 0.985;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rotation += p.vRot;
+                p.alpha -= 0.008;
+
+                if (p.alpha <= 0 || p.y > canvas.height + 30) {
+                    confettiParticles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rotation * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+                ctx.restore();
+            }
+
+            if (confettiParticles.length > 0) {
+                requestAnimationFrame(stepConfetti);
+            } else {
+                confettiRunning = false;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        function showToast(message, icon = '✨') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            toast.className = 'pointer-events-auto bg-slate-900/90 backdrop-blur text-white text-xs sm:text-sm font-bold px-4 py-3 rounded-2xl shadow-xl border border-white/10 flex items-center gap-2.5 transition-all duration-300 translate-y-2 opacity-0';
+            toast.innerHTML = `<span class="text-base shrink-0">${icon}</span><span>${escapeHTML(message)}</span>`;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, 300);
+            }, 2800);
+        }
+
+        /* =========================================================
+           10. LOCALSTORAGE PERSISTENCE
+        ========================================================= */
+        function sanitizePoolData(rawPool, fallbackParticipants) {
+            const base = createEmptyPool(fallbackParticipants);
+            if (!rawPool || typeof rawPool !== 'object') return base;
+
+            const stage = rawPool.stage === 'round2' ? 'round2' : 'round1';
+            const autoTogglePersonRule = rawPool.autoTogglePersonRule !== undefined ? !!rawPool.autoTogglePersonRule : true;
+            let removePersonOnWin = rawPool.removePersonOnWin !== undefined ? !!rawPool.removePersonOnWin : (stage === 'round1');
+            if (autoTogglePersonRule) {
+                removePersonOnWin = (stage === 'round1');
+            }
+
+            return {
+                participants: Array.isArray(rawPool.participants) ? rawPool.participants : base.participants,
+                drawnTicketIds: Array.isArray(rawPool.drawnTicketIds) ? rawPool.drawnTicketIds : [],
+                drawnPersonIds: Array.isArray(rawPool.drawnPersonIds) ? rawPool.drawnPersonIds : [],
+                round1WinnerPersonIds: Array.isArray(rawPool.round1WinnerPersonIds) ? rawPool.round1WinnerPersonIds : [],
+                winners: Array.isArray(rawPool.winners) ? rawPool.winners : [],
+                stage,
+                autoSwitchStage: rawPool.autoSwitchStage !== undefined ? !!rawPool.autoSwitchStage : true,
+                round1Quota: rawPool.round1Quota ? Math.max(1, parseInt(rawPool.round1Quota, 10) || base.round1Quota) : base.round1Quota,
+                autoTogglePersonRule,
+                removeTicketOnWin: rawPool.removeTicketOnWin !== undefined ? !!rawPool.removeTicketOnWin : true,
+                removePersonOnWin,
+                prizeName: typeof rawPool.prizeName === 'string' ? rawPool.prizeName : '',
+                prizeAmountInput: typeof rawPool.prizeAmountInput === 'string' ? rawPool.prizeAmountInput : ''
+            };
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {}
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.pools && parsed.pools.oct && parsed.pools.nov) {
+                    appState = {
+                        activeMonth: parsed.activeMonth === 'nov' ? 'nov' : 'oct',
+                        soundEnabled: parsed.soundEnabled !== undefined ? !!parsed.soundEnabled : true,
+                        pools: {
+                            oct: sanitizePoolData(parsed.pools.oct, DEFAULT_OCT_PARTICIPANTS),
+                            nov: sanitizePoolData(parsed.pools.nov, DEFAULT_NOV_PARTICIPANTS)
+                        }
+                    };
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        /* =========================================================
+           11. INITIALIZE APP RELIABLY
+        ========================================================= */
+        function initApp() {
+            const addForm = document.getElementById('add-form');
+            if (addForm) {
+                addForm.addEventListener('submit', handleAddParticipant);
+            }
+
+            const prizeInput = document.getElementById('input-prize');
+            if (prizeInput) {
+                prizeInput.addEventListener('input', () => {
+                    getPool().prizeName = prizeInput.value;
+                    saveToStorage();
+                });
+            }
+
+            const amountInput = document.getElementById('input-prize-amount');
+            if (amountInput) {
+                amountInput.addEventListener('input', () => {
+                    getPool().prizeAmountInput = amountInput.value;
+                    saveToStorage();
+                });
+            }
+
+            const hasSaved = loadFromStorage();
+            if (!hasSaved) {
+                appState.pools.oct = createEmptyPool(DEFAULT_OCT_PARTICIPANTS);
+                appState.pools.nov = createEmptyPool(DEFAULT_NOV_PARTICIPANTS);
+                saveToStorage();
+            }
+
+            updateSoundUI();
+
+            const currentPool = getPool();
+            syncPrizeInputsToUI(currentPool);
+
+            if (currentPool.winners.length > 0) {
+                lastWinnerRecord = currentPool.winners[0];
+                const droppedEl = document.getElementById('dropped-capsule');
+                const droppedTopEl = document.getElementById('dropped-capsule-top');
+                const placeholderEl = document.getElementById('chute-placeholder');
+                if (droppedEl && droppedTopEl && placeholderEl) {
+                    const topColor = lastWinnerRecord.color?.hex || '#FF4757';
+                    const darkColor = lastWinnerRecord.color?.dark || '#C0392B';
+                    droppedTopEl.style.background = `radial-gradient(circle at 35% 30%, ${topColor} 0%, ${darkColor} 100%)`;
+                    placeholderEl.classList.add('hidden');
+                    droppedEl.classList.remove('hidden');
+                }
+            }
+
+            renderAll();
+            initDomeCanvas();
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+</html>
